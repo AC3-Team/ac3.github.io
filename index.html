@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AC3 Global</title>
+    <style>
+        /* Minimal styling to match your orange theme */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #FFF8F6; /* Light Orange Tint */
+            color: #FF5722; /* Deep Orange */
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            flex: 1;
+        }
+        
+        /* Loading state */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #FFF8F6;
+            z-index: 1000;
+            transition: opacity 0.3s ease;
+        }
+        
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .loader {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #FFE0D6;
+            border-top: 4px solid #FF5722;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        h1 { 
+            font-weight: 400; 
+            margin-bottom: 8px; 
+            color: #FF5722;
+        }
+        
+        p { 
+            color: #666; 
+            font-size: 0.9rem; 
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="loader"></div>
+        <h1>Loading...</h1>
+        <p>Please wait while we load your destination.</p>
+    </div>
+    
+    <div id="container">
+        <iframe id="workerFrame" src="about:blank"></iframe>
+    </div>
+    
+    <script>
+        const WORKER_ORIGIN = "https://ac3web.tranlongdo2506.workers.dev";
+        const currentPath = window.location.pathname;
+        const searchParams = window.location.search;
+        const hashParams = window.location.hash;
+        
+        const iframe = document.getElementById('workerFrame');
+        const loading = document.getElementById('loading');
+
+        function updatePageMetadata() {
+            try {
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                
+                // Update title
+                const iframeTitle = iframeDoc.title;
+                if (iframeTitle && iframeTitle !== '') {
+                    document.title = iframeTitle;
+                }
+                
+                const faviconLinks = iframeDoc.querySelectorAll('link[rel*="icon"]');
+                let faviconUrl = null;
+
+                for (const link of faviconLinks) {
+                    if (link.href) {
+                        faviconUrl = link.href;
+                        break;
+                    }
+                }
+
+                if (!faviconUrl) {
+                    const baseUrl = WORKER_ORIGIN + currentPath;
+                    const urlObj = new URL(baseUrl);
+                    faviconUrl = urlObj.origin + '/favicon.ico';
+                }
+
+                const existingFavicons = document.querySelectorAll('link[rel*="icon"]');
+                existingFavicons.forEach(link => link.remove());
+                if (faviconUrl) {
+                    const newFavicon = document.createElement('link');
+                    newFavicon.rel = 'icon';
+                    newFavicon.href = faviconUrl;
+                    document.head.appendChild(newFavicon);
+                }
+                
+            } catch (e) {
+                // Cross-origin restrictions may prevent reading iframe content
+                console.log('Cannot read iframe metadata due to cross-origin restrictions');
+            }
+        }
+        
+        // Load the worker in the iframe
+        let targetUrl;
+        
+        if (currentPath === '/favicon.ico') {
+            document.getElementById("loading").innerHTML = `
+                <h1>404 Not Found</h1>
+                <p>The page you are looking for does not exist.</p>
+            `;
+            document.title = "404 Not Found";
+            loading.classList.remove('hidden');
+            return;
+        } else {
+            targetUrl = WORKER_ORIGIN + currentPath + searchParams + hashParams;
+            iframe.src = targetUrl;
+            iframe.addEventListener('load', function() {
+                loading.classList.add('hidden');
+
+                setTimeout(updatePageMetadata, 100);
+                setTimeout(updatePageMetadata, 500);
+                setTimeout(updatePageMetadata, 1000);
+            });
+            
+            // Also try to update periodically for dynamic pages
+            setInterval(updatePageMetadata, 2000);
+        }
+    </script>
+</body>
+</html>
